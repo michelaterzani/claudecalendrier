@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="it"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Settimana di allenamento</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#2563b0">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+:root{--bg:#f4f5f7;--card:#fff;--tx:#17202a;--mu:#5f6b76;--bd:#dde2e7;--on:#fff;--R:#5b6670;--E:#1f7a47;--L:#2563b0;--Q:#b85a0c;--X:#7b3b3b;--g:#6b3fb8;--b:#a2306f;--m:#0a7373;--ac:#2563b0;color-scheme:light dark}
+@media(prefers-color-scheme:dark){:root{--bg:#10151a;--card:#1a2129;--tx:#eaeff3;--mu:#9aa7b3;--bd:#2b3640;--on:#0b1116;--R:#9aa5b1;--E:#5fc088;--L:#6aa8f0;--Q:#f0a35e;--X:#e08a8a;--g:#b69af0;--b:#f08fc4;--m:#4fd0d0;--ac:#6aa8f0}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.45 "Segoe UI",system-ui,sans-serif;padding:16px}
+main{max-width:560px;margin:0 auto}
+h1{font-size:1.4rem;margin:.1em 0 .2em}
+.mu{color:var(--mu)}.sm{font-size:.85rem}
+.top{display:flex;gap:8px;margin:12px 0 4px;align-items:center}
+.top button{font:inherit;padding:9px 14px;border-radius:8px;border:1px solid var(--bd);background:var(--card);color:var(--tx);cursor:pointer}
+.top .lab{flex:1;text-align:center;font-weight:600}
+.day{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:10px 12px;margin-bottom:8px}
+.day.today{border-color:var(--ac);box-shadow:0 0 0 1px var(--ac)}
+.day.off{opacity:.8}
+.hd{display:flex;justify-content:space-between;align-items:center}
+.hd b{text-transform:capitalize}
+.one{font:inherit;font-size:.78rem;padding:3px 10px;border-radius:12px;border:1px solid var(--bd);background:transparent;color:var(--mu);cursor:pointer}
+.one.on{background:var(--ac);color:var(--on);border-color:transparent;font-weight:600}
+.seg{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin-top:6px}
+.seg button{font:inherit;font-size:.8rem;line-height:1.15;padding:7px 2px;border-radius:7px;border:1px solid var(--bd);background:transparent;color:var(--mu);cursor:pointer}
+.seg button.on{color:var(--on);border-color:transparent;font-weight:600}
+.seg button.on[data-t=R]{background:var(--R)}.seg button.on[data-t=E]{background:var(--E)}
+.seg button.on[data-t=L]{background:var(--L)}.seg button.on[data-t=Q]{background:var(--Q)}.seg button.on[data-t=X]{background:var(--X)}
+button:focus-visible{outline:3px solid var(--Q);outline-offset:1px}
+.tags{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;min-height:4px}
+.tag{font-size:.85rem;font-weight:600;color:var(--on);padding:3px 10px;border-radius:12px}
+.tag.g{background:var(--g)}.tag.b{background:var(--b)}.tag.m{background:var(--m)}
+.why{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:12px;margin-top:12px}
+.why p{margin:.3em 0}
+.lk{background:none;border:0;color:var(--ac);font:inherit;cursor:pointer;padding:6px 0;margin-right:12px}
+</style></head><body><main>
+<h1>Settimana di allenamento</h1>
+<p class="mu sm" style="margin:0">Per ogni giorno tocca il tipo di corsa che ti propone Garmin, oppure “Non posso” se quel giorno non puoi fare nulla. Ti dico dove mettere palestra e mobilità.</p>
+<div class="top"><button id="prev" aria-label="Settimana precedente">‹</button><div class="lab" id="lab"></div><button id="next" aria-label="Settimana successiva">›</button></div>
+<div style="min-height:28px"><button class="lk" id="today" hidden>Torna a questa settimana</button></div>
+<div id="days"></div>
+<div class="why" id="why"></div>
+<button class="lk" id="reset">Azzera la settimana</button>
+<p class="mu sm">Intensa = soglia, intervalli, ripetute, ritmo gara. Facile include le corse di recupero. Riposo = nessuna corsa, ma puoi allenarti. Non posso = nessun allenamento. Una sola attività = quel giorno al massimo un impegno tra corsa, gambe, braccia e mobilità. Mobilità: 15–20 minuti. Le settimane si salvano sul tuo dispositivo e puoi scorrerle quante ne vuoi.</p>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const DF=["lunedì","martedì","mercoledì","giovedì","venerdì","sabato","domenica"];
+const dn=j=>j>6?"lunedì prossimo":DF[j];
+const TY=[["R","Riposo"],["E","Facile"],["L","Lunga"],["Q","Intensa"],["X","Non posso"]];
+const hard=x=>x==="L"||x==="Q";
+const nextHard=(at,i)=>{for(let j=i+1;j<=7;j++)if(hard(at(j)))return j;return -1};
+function plan(t,one,prev,next){
+ const e=[prev||"R",...t,next||"R"],at=i=>e[i+1],used=t.map(()=>0);
+ const cap=i=>t[i]==="X"?0:one[i]?(t[i]==="R"?1:0):9,ok=i=>used[i]<cap(i);
+ const best=(sc,ex)=>{let b=-1;sc.forEach((s,i)=>{if(ok(i)&&i!==ex&&(b<0||s>sc[b]))b=i});return b};
+ const lg=t.map((x,i)=>{let s=0;
+  if(hard(x))s-=3; if(hard(at(i+1)))s-=4; if(hard(at(i+2)))s-=1; if(hard(at(i-1)))s-=1;
+  if(x==="R")s+=1.5; if(x==="E")s+=1; return s});
+ const legs=best(lg,-1);if(legs>=0)used[legs]++;
+ const ar=t.map((x,i)=>{let s=0; if(hard(x))s-=2; if(x==="R")s+=2; if(x==="E")s+=1;
+  const d=legs<0?3:Math.abs(i-legs); s+=Math.min(d,3)*.5; if(d===1)s-=.5; return s});
+ const arms=best(ar,legs);if(arms>=0)used[arms]++;
+ const mb=t.map((x,i)=>{let s=0; if(at(i-1)==="L")s+=3; if(at(i-1)==="Q")s+=2; if(x==="R")s+=2; if(hard(x))s-=2;
+  if(i===legs)s-=1; if(i===arms)s-=.5; if(i-1===legs)s+=1; return s});
+ const mob=best(mb,-1);
+ let rl="",ra="",rm="";
+ if(legs>=0){
+  if(hard(at(legs+1)))rl="Settimana fitta: è il compromesso migliore, usa carichi moderati.";
+  else{const nh=nextHard(at,legs),x=t[legs];
+   const base=x==="R"?"Giorno senza corsa":x==="E"?"Dopo una corsa facile":"Nello stesso giorno della corsa impegnativa, così gli altri restano leggeri";
+   rl=base+"; "+(nh>0?`${nh-legs} giorni di recupero prima della corsa impegnativa di ${dn(nh)}`:"nessuna corsa impegnativa subito dopo")+".";}
+  if(legs===6&&!next)rl+=" Se lunedì Garmin ti propone una corsa intensa, anticipa le gambe di un giorno (o inserisci la settimana prossima: ne terrò conto).";
+ }else rl="Non c’è un giorno disponibile per le gambe questa settimana.";
+ if(arms>=0)ra=hard(t[arms])?"Settimana piena: tienila leggera.":(t[arms]==="R"?"Giorno senza corsa":"Poco impatto sulle corse")+", lontano dalla sessione gambe.";
+ else ra="Non c’è un secondo giorno disponibile per braccia e addominali.";
+ if(mob>=0)rm=at(mob-1)==="L"?"Il giorno dopo la lunga: scioglie le gambe.":at(mob-1)==="Q"?"Il giorno dopo la corsa intensa: aiuta il recupero.":"Breve, aiuta il recupero.";
+ else rm="Nessun giorno disponibile.";
+ return{legs,arms,mob,rl,ra,rm};
+}
+//UI
+const f=d=>d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate();
+const monday=o=>{const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()-((d.getDay()+6)%7)+7*o);return d};
+const dm=d=>String(d.getDate()).padStart(2,"0")+"/"+String(d.getMonth()+1).padStart(2,"0");
+let off=0,wk;
+const key=o=>"gw-"+f(monday(o));
+function get(o){try{const w=JSON.parse(localStorage.getItem(key(o)));if(Array.isArray(w)&&w.length===7)return w}catch(e){}return null}
+function load(){wk=get(off)||Array(7).fill("R")}
+function save(){try{localStorage.setItem(key(off),JSON.stringify(wk))}catch(e){}}
+function render(){
+ const m=monday(off),b=new Date(m);b.setDate(m.getDate()+6);
+ const pv=get(off-1),nx=get(off+1),p=plan(wk.map(x=>x[0]),wk.map(x=>x.length>1),pv&&pv[6][0],nx&&nx[0][0]),td=f(new Date());
+ $("lab").textContent="Settimana "+dm(m)+" – "+dm(b);$("today").hidden=off===0;
+ $("days").innerHTML=wk.map((x,i)=>{const d=new Date(m),ty=x[0],on=x.length>1;d.setDate(m.getDate()+i);
+  const tags=ty==="X"?'<span class="mu sm">Nessun allenamento</span>':(p.legs===i?'<span class="tag g">Gambe</span>':"")+(p.arms===i?'<span class="tag b">Braccia + addominali</span>':"")+(p.mob===i?'<span class="tag m">Mobilità</span>':"");
+  return `<div class="day${f(d)===td?" today":""}${ty==="X"?" off":""}"><div class="hd"><span><b>${DF[i]}</b> <span class="mu sm">${dm(d)}</span></span>${ty==="X"?"":`<button class="one${on?" on":""}" data-i="${i}" data-one="1" aria-pressed="${on}">Una sola attività</button>`}</div><div class="seg">${TY.map(([c,l])=>`<button data-i="${i}" data-t="${c}" class="${ty===c?"on":""}" aria-pressed="${ty===c}">${l}</button>`).join("")}</div><div class="tags">${tags}</div></div>`}).join("");
+ const L=(t,i,r)=>`<p><b>${t}${i>=0?", "+DF[i]:""}.</b> ${r}</p>`;
+ $("why").innerHTML="<b>Perché</b>"+L("Gambe",p.legs,p.rl)+L("Braccia + addominali",p.arms,p.ra)+L("Mobilità",p.mob,p.rm);
+}
+$("days").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;const i=+b.dataset.i,cur=wk[i],on=cur.length>1;
+ wk[i]=b.dataset.one?cur[0]+(on?"":"!"):b.dataset.t+(on?"!":"");save();render()});
+$("prev").onclick=()=>{off--;load();render()};$("next").onclick=()=>{off++;load();render()};
+$("today").onclick=()=>{off=0;load();render()};
+$("reset").onclick=()=>{wk=Array(7).fill("R");save();render()};
+load();render();
+if("serviceWorker" in navigator&&location.protocol.indexOf("http")===0)navigator.serviceWorker.register("sw.js").catch(()=>{});
+</script></body></html>
